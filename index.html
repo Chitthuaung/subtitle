@@ -1,81 +1,97 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="my">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video Subtitle Extractor</title>
+    <title>Video to Subtitle Text</title>
     <style>
-        body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
-        .container { max-width: 800px; margin: auto; border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
-        video { width: 100%; margin-top: 10px; border-radius: 5px; }
-        #subtitle-output { background: #f4f4f4; padding: 15px; height: 200px; overflow-y: scroll; border: 1px solid #ddd; margin-top: 10px; }
-        button { padding: 10px 20px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; }
+        body { font-family: 'Pyidaungsu', sans-serif; padding: 20px; background: #f0f2f5; }
+        .container { max-width: 700px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        video { width: 100%; border-radius: 8px; margin-bottom: 15px; background: #000; }
+        #subtitle-output { 
+            background: #222; color: #00ff00; padding: 15px; 
+            height: 250px; overflow-y: auto; border-radius: 8px;
+            font-family: monospace; white-space: pre-wrap;
+        }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 5px; color: white; font-weight: bold; }
+        .btn-start { background: #28a745; }
+        .btn-stop { background: #dc3545; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>Video to Text (Transcription)</h2>
-    <input type="file" id="video-upload" accept="video/*">
-    <br><br>
+    <h3>Video Subtitle Extractor</h3>
+    <input type="file" id="video-upload" accept="video/*" style="margin-bottom: 15px;">
+    
     <video id="my-video" controls></video>
     
-    <h3>Extracted Subtitles:</h3>
-    <div id="subtitle-output">စာသားများ ဤနေရာတွင် ပေါ်လာမည်...</div>
-    <br>
-    <button onclick="startTranscribe()">Start Transcribing</button>
+    <div class="controls">
+        <button class="btn-start" onclick="startTranscribe()">Start Extracting</button>
+        <button class="btn-stop" onclick="stopTranscribe()">Stop</button>
+    </div>
+
+    <div id="subtitle-output">Video ကို Play ပြီး 'Start Extracting' ကို နှိပ်ပါ...</div>
 </div>
 
 <script>
-    const videoUpload = document.getElementById('video-upload');
     const videoPlayer = document.getElementById('my-video');
     const output = document.getElementById('subtitle-output');
+    const videoUpload = document.getElementById('video-upload');
+    let recognition;
 
-    videoUpload.addEventListener('change', function() {
-        const file = this.files[0];
-        if (file) {
-            const url = URL.createObjectURL(file);
-            videoPlayer.src = url;
-        }
-    });
+    videoUpload.onchange = function(e) {
+        const file = e.target.files[0];
+        videoPlayer.src = URL.createObjectURL(file);
+    };
 
     function formatTime(seconds) {
-        const date = new Date(null);
-        date.setSeconds(seconds);
-        return date.toISOString().substr(14, 5);
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = Math.floor(seconds % 60);
+        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     }
 
     function startTranscribe() {
         if (!('webkitSpeechRecognition' in window)) {
-            alert("သင့် Browser က Speech Recognition ကို Support မလုပ်ပါ။ Chrome သုံးပေးပါ။");
+            alert("Chrome Browser ကို အသုံးပြုပေးပါ။");
             return;
         }
 
-        const recognition = new webkitSpeechRecognition();
+        recognition = new webkitSpeechRecognition();
         recognition.continuous = true;
-        recognition.interimResults = false;
-        recognition.lang = 'en-US'; // တရုတ်စာအတွက် 'zh-CN' ပြောင်းနိုင်သည်
+        recognition.interimResults = true;
+        recognition.lang = 'en-US'; // တရုတ်စာဆိုရင် 'zh-CN' ပြောင်းပါ
 
-        output.innerHTML = "";
+        output.innerHTML = "Processing... (အသံကို နားထောင်နေပါသည်)\n";
         videoPlayer.play();
 
+        let final_transcript = '';
+
         recognition.onresult = (event) => {
-            let resultText = "";
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                const transcript = event.results[i][0].transcript;
-                const startTime = formatTime(videoPlayer.currentTime - 2); // ခန့်မှန်းခြေအချိန်
-                const endTime = formatTime(videoPlayer.currentTime);
-                
-                resultText += `<p>${i + 1}. ${startTime} - ${endTime} : ${transcript}</p>`;
+            let interim_transcript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    const timeStamp = formatTime(videoPlayer.currentTime);
+                    final_transcript += `${timeStamp} - ${event.results[i][0].transcript}\n`;
+                } else {
+                    interim_transcript += event.results[i][0].transcript;
+                }
             }
-            output.innerHTML += resultText;
+            output.innerText = final_transcript + interim_transcript;
+        };
+
+        recognition.onerror = (event) => {
+            console.error(event.error);
+            if(event.error === 'no-speech') alert("အသံမကြားရပါ။ ဗီဒီယိုအသံကို ချဲ့ထားပေးပါ။");
         };
 
         recognition.start();
-        
-        videoPlayer.onended = () => {
-            recognition.stop();
-        };
+    }
+
+    function stopTranscribe() {
+        if (recognition) recognition.stop();
+        videoPlayer.pause();
     }
 </script>
 
