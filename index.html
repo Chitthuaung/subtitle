@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Subtitle Extractor</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+        .container { max-width: 800px; margin: auto; border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
+        video { width: 100%; margin-top: 10px; border-radius: 5px; }
+        #subtitle-output { background: #f4f4f4; padding: 15px; height: 200px; overflow-y: scroll; border: 1px solid #ddd; margin-top: 10px; }
+        button { padding: 10px 20px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Video to Text (Transcription)</h2>
+    <input type="file" id="video-upload" accept="video/*">
+    <br><br>
+    <video id="my-video" controls></video>
+    
+    <h3>Extracted Subtitles:</h3>
+    <div id="subtitle-output">စာသားများ ဤနေရာတွင် ပေါ်လာမည်...</div>
+    <br>
+    <button onclick="startTranscribe()">Start Transcribing</button>
+</div>
+
+<script>
+    const videoUpload = document.getElementById('video-upload');
+    const videoPlayer = document.getElementById('my-video');
+    const output = document.getElementById('subtitle-output');
+
+    videoUpload.addEventListener('change', function() {
+        const file = this.files[0];
+        if (file) {
+            const url = URL.createObjectURL(file);
+            videoPlayer.src = url;
+        }
+    });
+
+    function formatTime(seconds) {
+        const date = new Date(null);
+        date.setSeconds(seconds);
+        return date.toISOString().substr(14, 5);
+    }
+
+    function startTranscribe() {
+        if (!('webkitSpeechRecognition' in window)) {
+            alert("သင့် Browser က Speech Recognition ကို Support မလုပ်ပါ။ Chrome သုံးပေးပါ။");
+            return;
+        }
+
+        const recognition = new webkitSpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = false;
+        recognition.lang = 'en-US'; // တရုတ်စာအတွက် 'zh-CN' ပြောင်းနိုင်သည်
+
+        output.innerHTML = "";
+        videoPlayer.play();
+
+        recognition.onresult = (event) => {
+            let resultText = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const transcript = event.results[i][0].transcript;
+                const startTime = formatTime(videoPlayer.currentTime - 2); // ခန့်မှန်းခြေအချိန်
+                const endTime = formatTime(videoPlayer.currentTime);
+                
+                resultText += `<p>${i + 1}. ${startTime} - ${endTime} : ${transcript}</p>`;
+            }
+            output.innerHTML += resultText;
+        };
+
+        recognition.start();
+        
+        videoPlayer.onended = () => {
+            recognition.stop();
+        };
+    }
+</script>
+
+</body>
+</html>
